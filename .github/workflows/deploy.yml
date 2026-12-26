@@ -51,7 +51,12 @@ jobs:
 
       - name: Funzione Selene
         if: steps.db.outputs.ok == 'true'
-        run: supabase functions deploy selene --remote="$REF" --no-verify-jwt --use-api --yes
+        run: |
+          for i in 1 2 3 4; do
+            supabase functions deploy selene --remote="$REF" --no-verify-jwt --use-api --yes && exit 0
+            echo "Tentativo $i non riuscito, riprovo…"; sleep $((i * 15))
+          done
+          echo "::error title=Selene non aggiornata::Supabase ha rifiutato la funzione: vedi il registro qui sopra."; exit 1
 
   # L'app (PWA) su GitHub Pages
   sito:

@@ -9,11 +9,23 @@ const stop = msg => { console.log(`::warning title=Supabase non aggiornato::${ms
 const fail = msg => { console.log(`::error title=Supabase::${msg}`); process.exit(1); };
 const out = (file, line) => { if (file) appendFileSync(file, line + '\n'); };
 
+// i server di Supabase ogni tanto hanno un singhiozzo (errori 5xx o linea caduta): si riprova con calma
+const PAUSE = Number(process.env.WAIT_MS || 10000);
 async function api(path, init = {}) {
-  const res = await fetch(API + path, { ...init, headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' } });
-  const text = await res.text();
-  let body; try { body = JSON.parse(text); } catch { body = text; }
-  return { ok: res.ok, status: res.status, body };
+  for (let i = 0; ; i++) {
+    let res, text = '';
+    try {
+      res = await fetch(API + path, { ...init, signal: AbortSignal.timeout(90000), headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' } });
+      text = await res.text();
+    } catch { res = { ok: false, status: 503 }; }
+    if (i < 6 && (res.status >= 500 || res.status === 429)) {
+      console.log(`Supabase occupato (${res.status}): riprovo…`);
+      await new Promise(ok => setTimeout(ok, PAUSE * (i + 1)));
+      continue;
+    }
+    let body; try { body = JSON.parse(text); } catch { body = text; }
+    return { ok: res.ok, status: res.status, body };
+  }
 }
 
 if (!TOKEN) stop('Manca il segreto SUPABASE_ACCESS_TOKEN (vedi README).');
@@ -35,11 +47,10 @@ if (SUPABASE_PROJECT_REF.trim()) {
   project = mine[0];
 }
 // in pausa: avviso, non errore (niente mail di fallimento). Appena riattivato: si aspetta che sia pronto
-const WAIT = Number(process.env.WAIT_MS || 10000);
 for (let i = 0; project.status !== 'ACTIVE_HEALTHY' && i < 48; i++) {
   if (/^(INACTIVE|PAUSING|PAUSED)$/i.test(project.status || '')) stop('Il progetto Supabase è in pausa (succede dopo una settimana senza uso): aprilo su supabase.com, premi "Resume project" e rilancia la pubblicazione.');
   if (!i) console.log('Il progetto si sta riattivando: aspetto…');
-  await new Promise(ok => setTimeout(ok, WAIT));
+  await new Promise(ok => setTimeout(ok, PAUSE));
   const now = await api(`/v1/projects/${project.id}`);
   if (now.ok && now.body?.status) project = { ...project, status: now.body.status };
 }
