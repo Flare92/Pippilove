@@ -1,5 +1,5 @@
 // Prova di Selene con l'AI vera e due persone inventate: serve a leggere come scrive davvero.
-// Si lancia a mano da GitHub → Actions → "Prova Selene con l'AI vera". Usa poche richieste della quota gratuita.
+// Si lancia a mano da GitHub → Actions → "Prova Selene con l'AI vera" (circa 15 richieste della quota gratuita del giorno).
 Deno.env.set('PIPPI_TEST', '1');
 const mod = await import('../supabase/functions/selene/index.ts');
 import { A, db, M, seed, T } from './finto-db.ts';

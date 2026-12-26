@@ -607,7 +607,7 @@ Topic "limiti" solo per ciò che ${me} non vuole fare o ricevere. I limiti non s
 shareable = false se ${me} ha chiesto di tenerlo riservato ("tienilo per te") o se è una confidenza troppo delicata per ispirare una sorpresa.
 
 idea — obbligatoria se ${me} ha appena espresso un desiderio ("vorrei che ${partner}…", "mi piacerebbe…") o se nella risposta Selene propone un'idea concreta:
-idea_testo in prima persona di ${me} (es. "Vorrei che ${partner} mi venisse a prendere al lavoro e…"); idea_tipo: "receive" = ${partner} lo fa per ${me}, "give" = ${me} lo fa per ${partner}, "together" = insieme; idea_intensita 1 dolce, 2 audace, 3 molto audace. Altrimenti idea_testo "", idea_tipo "none", idea_intensita 1.
+idea_testo in prima persona di ${me} (es. "Vorrei che ${partner} mi venisse a prendere al lavoro e…"); idea_tipo: "receive" = ${partner} lo fa per ${me}, "give" = ${me} lo fa per ${partner}, "together" = insieme; idea_intensita 1 dolce, 2 audace, 3 molto audace. Se è Selene a proporre a ${me} qualcosa da fare per ${partner}, è "give" e comincia con "Vorrei" seguito da ciò che fa ${me}: non invertire mai chi agisce. Altrimenti idea_testo "", idea_tipo "none", idea_intensita 1.
 
 risposte — esattamente 3 pulsanti (massimo 7 parole) che ${me} può toccare per rispondere A Selene. Parla ${me}, mai Selene: nessuna offerta e nessuna domanda sui gusti di ${me}. Riprendono parole di questo scambio e sono diverse tra loro: una risponde alla domanda di Selene, una chiede qualcosa a Selene, una apre un altro discorso.
 
@@ -661,12 +661,15 @@ export function noPreamble(s: string): string {
   const t = s.replace(/^\s*(ti )?capisco( perfettamente| bene)?\s*[,.:;!…-]+\s*/i, '');
   return t && t !== s ? t[0].toUpperCase() + t.slice(1) : s;
 }
-// i pulsanti li tocca la persona: si scartano le frasi che direbbe Selene
-export function goodChips(raw: unknown): string[] {
+// i pulsanti li tocca la persona: si scartano le frasi che direbbe Selene (offerte, domande rivolte alla persona)
+const FALLBACK_CHIPS = ['Dammi un’idea per stasera', 'Ti racconto di oggi', 'Facciamo un gioco', 'Secondo te cosa dice di me?', 'Parliamo di noi due', 'Fammi una domanda difficile'];
+export function goodChips(raw: unknown, turn = 0): string[] {
   const out: string[] = [];
-  for (const c of [...(Array.isArray(raw) ? raw : []).map(x => clip(clean(str(x)), 60)), ...DEFAULT_CHIPS]) {
+  const spare = FALLBACK_CHIPS.map((_, i) => FALLBACK_CHIPS[(i + turn) % FALLBACK_CHIPS.length]);
+  for (const c of [...(Array.isArray(raw) ? raw : []).map(x => clip(clean(str(x)), 60)), ...spare]) {
     if (!c || out.length === 3 || out.some(o => o.toLowerCase() === c.toLowerCase())) continue;
-    if (/\b(ti (preparo|propongo|consiglio|suggerisco|va|piacerebbe|senti|serve)|preferisci|vuoi|hai (voglia|bisogno))\b/i.test(c)) continue;
+    if (/(^|[^\p{L}])(ti (preparo|propongo|consiglio|suggerisco|va|piacerebbe|sent\p{L}*|serve|fa|fanno|capita)|posso \p{L}*ti|parlami|raccontami|dimmi quando|preferisci|vuoi|hai)([^\p{L}]|$)/iu.test(c)) continue;
+    if (/\?$/.test(c) && !/^(e se|secondo te|cosa (ne )?pensi|tu |è normale|perché mi|come mai mi|mi )/i.test(c)) continue;
     out.push(c);
   }
   return out;
@@ -788,11 +791,11 @@ export async function interview(ctx: Ctx, message: string | undefined, emit: Emi
       const known = pickNotes(meP, { about: said + ' ' + reply, max: 24, perTopic: 2, onlyShareable: false }).concat(meP.insights.filter(i => i.topic === 'limiti'));
       const seen = await ai<Observed>(observePrompt(meP.name, partner, known, lastSelene, said, reply), OBSERVE_SCHEMA, { role: 'memoria', maxTokens: 800, effort: 'low', temperature: 0.3 });
       result.learned = await applyNotes(ctx, meP, known, seen.memoria, { delicate: !!seen.delicato });
-      result.suggestions = goodChips(seen.risposte);
+      result.suggestions = goodChips(seen.risposte, turn);
       let idea = clean(str(seen.idea_testo));
       // un desiderio detto chiaramente diventa sempre un'idea per la busta, con le parole di chi l'ha espresso
       const wish = wishIn(said);
-      if (wish && !seen.delicato && (idea.length <= 12 || seen.idea_tipo === 'none')) { idea = wish; seen.idea_tipo = 'receive'; seen.idea_intensita = 1; }
+      if (wish && !seen.delicato) { idea = wish; seen.idea_tipo = 'receive'; seen.idea_intensita = 1; }
       const envelope = ((propsQ.data || []) as { body: string }[]).map(p => p.body);
       if (!seen.delicato && ['receive', 'give', 'together'].includes(seen.idea_tipo) && idea.length > 12 && !envelope.some(b => similar(b, idea, meP.name)))
         result.idea = { text: clip(idea, 300), kind: seen.idea_tipo, intensity: Math.max(1, Math.min(3, Number(seen.idea_intensita) | 0 || 1)) };
@@ -1067,7 +1070,8 @@ async function createMission(ctx: Ctx, week: string, giverId: string, receiverId
   const secretLimits = [...giver.insights, ...receiver.insights].some(i => i.topic === 'limiti' && !i.shareable);
 
   let extra = o.extra || '';
-  for (let round = 0; round < 2; round++) {
+  for (let round = 0; round < 3; round++) {
+    const why: string[] = [];
     const out = await ai<{ idee: Mission[] }>(missionPrompt({ giver, receiver, week, level, safeWord: ctx.safeWord, proposals, history, extra, category }),
       MISSIONS_SCHEMA, { role: 'pensiero', maxTokens: 1300, effort: 'medium', temperature: 0.75, patience: o.patience ?? 8 });
     const ideas = (Array.isArray(out?.idee) ? out.idee : []).slice(0, 4)
@@ -1086,7 +1090,10 @@ async function createMission(ctx: Ctx, week: string, giverId: string, receiverId
         const v = verdicts?.find(x => x.n === i + 1);
         // senza controllo si accettano solo idee dolci, e solo se non ci sono limiti riservati da verificare
         if (!v) return { m, ok: !verdicts && !secretLimits && m.intensity === 1, s: 0 };
-        return { m, ok: v.rispetta_limiti && v.ruoli_giusti && !v.tradisce_confidenza && v.realizzabile >= 3, s: v.su_misura * 2 + v.nuova * 1.5 + v.realizzabile + (m.category === category ? 1 : 0) + (m.proposta > 0 ? 1 : 0) };
+        // il motivo torna a chi scrive, senza dire mai quale limite o quale confidenza
+        const no = [!v.rispetta_limiti && 'troppo vicina a un limite', !v.ruoli_giusti && 'ruoli confusi', v.tradisce_confidenza && 'sa di confidenza', !round && v.realizzabile < 3 && 'poco chiara o poco fattibile'].filter(Boolean);
+        if (no.length) why.push(`"${m.title}": ${no.join(', ')}`);
+        return { m, ok: !no.length, s: v.su_misura * 2 + v.nuova * 1.5 + v.realizzabile + (m.category === category ? 1 : 0) + (m.proposta > 0 ? 1 : 0) };
       }).filter(x => x.ok).sort((a, b) => b.s - a.s);
       if (scored.length) {
         const m = scored[0].m;
@@ -1098,7 +1105,8 @@ async function createMission(ctx: Ctx, week: string, giverId: string, receiverId
         };
       }
     }
-    extra = `${o.extra || ''}\nLe idee del primo tentativo non andavano bene: cambia del tutto situazione e tipo di gesto, resta sul delicato. Parla a ${giver.name} con il tu, senza mai scriverne il nome.\n`;
+    console.error(`missione: tentativo ${round + 1} scartato, idee valide ${ideas.length}`);
+    extra = `${o.extra || ''}\nTENTATIVO PRECEDENTE SCARTATO${why.length ? ` (${why.join('; ')})` : ''}. Cambia del tutto situazione, luogo e tipo di gesto: in casa, semplice, tenero. Parla a ${giver.name} con il tu, senza mai scriverne il nome.\n`;
   }
   throw new HttpError(502, 'Selene vuole pensarci ancora un po’: riprova tra qualche minuto');
 }

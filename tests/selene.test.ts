@@ -104,10 +104,16 @@ seed(); T.challenges = []; script = [
   j({ idee: [idea('Marta', 'Andrea', 'Altra', { category: 'tease', mission: 'Aspettalo sotto casa e cambiate strada insieme, senza dirgli dove.' })] }), j({ giudizi: [v(1)] })];
 await mod.draw(ctxA);
 check('la missione parla a chi la fa, non di chi la fa', T.challenges.find(c => c.giver_id === A)?.ai_title === 'Con il tu');
-check('i pulsanti li dice la persona, non Selene', mod.goodChips(['Certo, ti preparo qualcosa', 'Quale atmosfera preferisci?', 'Sì, sabato scorso']).join('|') === 'Sì, sabato scorso|Dammi un’idea per stasera|Ti racconto di oggi');
+check('i pulsanti li dice la persona, non Selene', mod.goodChips(['Certo, ti preparo qualcosa', 'Quale atmosfera preferisci?', 'Come posso supportarti?', 'Hai provato a riposare?', 'Sì, sabato scorso', 'Secondo te è grave?']).join('|') === 'Sì, sabato scorso|Secondo te è grave?|Dammi un’idea per stasera');
 check('un desiderio chiaro diventa sempre un’idea', mod.wishIn('Boh. Io vorrei che Marta organizzasse una serata.') === 'Vorrei che Marta organizzasse una serata.' && !mod.wishIn('Vorrei che non mi scrivesse al lavoro.'));
 check('l’umore di oggi non entra nel ritratto', await (async () => { seed(); const k = mine(); return await mod.applyNotes(ctxA, { id: A, name: 'Andrea', insights: k, checkins: [] } as any, k as any, [note('aggiungi', 0, 'emozioni', 'Andrea oggi ha avuto una giornata pesante')] as any) === 0; })());
 check('chi non vuole parlare non riceve domande', mod.chooseMove('Giornata pesante, non ho molta voglia di parlare', 0, undefined, 1).startsWith('RESTARE'));
+seed(); T.challenges = []; calls.length = 0;
+const bocciata = v(1, { rispetta_limiti: false });
+script = [1, 2].flatMap(k => [j({ idee: [idea('Andrea', 'Marta', 'Bocciata ' + k)] }), j({ giudizi: [bocciata] })]).concat([j({ idee: [idea('Andrea', 'Marta', 'Al terzo tentativo')] }), j({ giudizi: [v(1)] })]);
+await mod.draw(ctxA).catch(() => {});
+const third = T.challenges.find(c => c.giver_id === A);
+check('idee bocciate: ritenta sapendo il motivo, senza svelare il limite', third?.ai_title === 'Al terzo tentativo' && all(calls[2]).includes('troppo vicina a un limite') && !all(calls[2]).includes('LIMITE-RISERVATO'));
 T.challenges = [];
 
 // 6) cambio missione: impara dal rifiuto
