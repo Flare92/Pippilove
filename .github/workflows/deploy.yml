@@ -47,11 +47,11 @@ jobs:
       - uses: supabase/setup-cli@v3
         if: steps.db.outputs.ok == 'true'
         with:
-          version: latest
+          version: 3.8.0
 
       - name: Funzione Selene
         if: steps.db.outputs.ok == 'true'
-        run: supabase functions deploy selene --project-ref "$REF" --no-verify-jwt --use-api
+        run: supabase functions deploy selene --remote="$REF" --no-verify-jwt --use-api --yes
 
   # L'app (PWA) su GitHub Pages
   sito:
