@@ -493,7 +493,7 @@ export function chooseMove(text: string, questionStreak: number, today: Checkin 
   if (/\b(in realtà|a dire il vero|ho cambiato idea|ci ho ripensato|non (è|era) (vero|così)|non mi piac\w+ più|non mi va più)\b/.test(t))
     return 'AGGIORNARTI: ha precisato o cambiato idea su di sé. Prendine atto con semplicità, mostra che da ora ne terrai conto, e cogli cosa dice di nuovo su di sé.';
   if (/\b(vorrei|desider\w*|sogno|fantastic\w*|mi piacerebbe|mi manca)\b/.test(t))
-    return 'CUSTODIRE: ti sta affidando un desiderio. Accoglilo, dì che lo tieni tu e chiedi il dettaglio che lo rende realizzabile (quando, con che intensità, cosa non deve succedere).';
+    return 'CUSTODIRE: ti sta affidando un desiderio. Accoglilo, dì che lo tieni tu e fai UNA sola domanda aperta e breve su come se lo immagina.';
   if (/\b(litigat\w*|triste|arrabbiat\w*|sol[ao]|piang\w*|pianto|delus\w*|ferit\w*|stanc\w*|distrutt\w*|sfinit\w*|esaust\w*|pesante|ansia|stress\w*|non ce la faccio|rifiutat\w*)\b/.test(t) || ((today?.mood ?? 3) <= 2 && turn < 2))
     return 'ACCOGLIERE: c\'è fatica. Resta lì, dai un nome a ciò che senti nelle sue parole, non correre a risolvere. Se proponi qualcosa, che sia cura senza alcuna pressione. Meglio nessuna domanda.';
   if (questionStreak >= 2) return turn % 2
@@ -541,7 +541,7 @@ Selene: "Allora oggi niente compiti. Divano, scarpe via, e se ti va fatti abbrac
     ? `PRIMO INCONTRO. Presentati in due frasi, spiega che quello che ti dice resta tra voi (ti serve solo per immaginare sorprese; può dirti "questo tienilo per te") e fai una prima domanda leggera, legata a come sta oggi.`
     : o.mode === 'rientro'
       ? `${me} riapre la chat dopo ${o.gap}. Scrivi tu per prima, come chi ci ha pensato: riparti dalla giornata di oggi, da un filo aperto o dalla missione in corso, e offri subito qualcosa di nuovo. Non ripetere l'ultima domanda.`
-      : `MOSSA PER QUESTA RISPOSTA: ${o.move}`;
+      : `MOSSA PER QUESTA RISPOSTA: ${o.move}${o.move.startsWith('PROPORRE') ? `\nChi agisce è ${me}, non ${partner}: comincia con un verbo rivolto a ${me} ("Stasera, quando ${partner} rientra, prendi…", "scrivi…", "portala…"). Mai "${partner} ti…".` : ''}`;
 
   const variabile = `ORA: ${o.now}
 ${situation}
@@ -609,8 +609,7 @@ shareable = false se ${me} ha chiesto di tenerlo riservato ("tienilo per te") o 
 idea — obbligatoria se ${me} ha appena espresso un desiderio ("vorrei che ${partner}…", "mi piacerebbe…") o se nella risposta Selene propone un'idea concreta:
 idea_testo in prima persona di ${me} (es. "Vorrei che ${partner} mi venisse a prendere al lavoro e…"); idea_tipo: "receive" = ${partner} lo fa per ${me}, "give" = ${me} lo fa per ${partner}, "together" = insieme; idea_intensita 1 dolce, 2 audace, 3 molto audace. Altrimenti idea_testo "", idea_tipo "none", idea_intensita 1.
 
-risposte — esattamente 3 pulsanti (massimo 7 parole) che ${me} può toccare per rispondere A Selene. Parla ${me}, mai Selene: nessuna offerta e nessuna domanda sui gusti di ${me}. Diverse tra loro: una prosegue il discorso con qualcosa di vero, una chiede qualcosa a Selene, una cambia argomento.
-Giusto: "Sì, è successo sabato", "Dammi un'idea per domani", "Parliamo d'altro". Sbagliato: "Ti preparo qualcosa", "Quale atmosfera preferisci?".
+risposte — esattamente 3 pulsanti (massimo 7 parole) che ${me} può toccare per rispondere A Selene. Parla ${me}, mai Selene: nessuna offerta e nessuna domanda sui gusti di ${me}. Riprendono parole di questo scambio e sono diverse tra loro: una risponde alla domanda di Selene, una chiede qualcosa a Selene, una apre un altro discorso.
 
 conoscenza — quanto Selene conosce ${me}, da 0 a 100, in base al numero e alla profondità degli appunti.
 delicato — true se nello scambio emergono dolore, violenza, costrizione, trauma o forte sofferenza: in quel caso idea_tipo "none" e ogni nota con shareable false.`,
@@ -634,6 +633,8 @@ export async function applyNotes(ctx: Ctx, person: Person, known: Insight[], ops
   for (const op of (Array.isArray(ops) ? ops : []).slice(0, 5)) {
     const note = clip(str(op?.note), 380), topic = TOPICS.includes(op?.topic) ? op.topic : 'preferenze';
     const target = op.n >= 1 ? known[op.n - 1] : undefined;
+    // l'umore di oggi sta già nel check-in: nel ritratto entra solo ciò che resta vero
+    if (op.op === 'aggiungi' && topic !== 'limiti' && /\b(oggi|stasera|stanotte|domani|in questo momento|un['’]idea|voglia di parlare)\b/i.test(note)) continue;
     if (op.op === 'togli') {
       if (!target || target.topic === 'limiti' || target.source === 'manuale') continue;   // limiti e appunti scritti a mano li tocca solo la persona
       await db.from('insights').delete().eq('id', target.id).eq('user_id', person.id); changed++;
@@ -656,12 +657,16 @@ export async function applyNotes(ctx: Ctx, person: Person, known: Insight[], ops
 }
 
 const DEFAULT_CHIPS = ['Dammi un’idea per stasera', 'Ti racconto di oggi', 'Facciamo un gioco'];
+export function noPreamble(s: string): string {
+  const t = s.replace(/^\s*(ti )?capisco( perfettamente| bene)?\s*[,.:;!…-]+\s*/i, '');
+  return t && t !== s ? t[0].toUpperCase() + t.slice(1) : s;
+}
 // i pulsanti li tocca la persona: si scartano le frasi che direbbe Selene
 export function goodChips(raw: unknown): string[] {
   const out: string[] = [];
   for (const c of [...(Array.isArray(raw) ? raw : []).map(x => clip(clean(str(x)), 60)), ...DEFAULT_CHIPS]) {
     if (!c || out.length === 3 || out.some(o => o.toLowerCase() === c.toLowerCase())) continue;
-    if (/\b(ti (preparo|propongo|consiglio|suggerisco|va|piacerebbe|senti|serve)|preferisci|vuoi|hai voglia)\b/i.test(c)) continue;
+    if (/\b(ti (preparo|propongo|consiglio|suggerisco|va|piacerebbe|senti|serve)|preferisci|vuoi|hai (voglia|bisogno))\b/i.test(c)) continue;
     out.push(c);
   }
   return out;
@@ -756,11 +761,17 @@ export async function interview(ctx: Ctx, message: string | undefined, emit: Emi
   if (mode === 'rientro') msgs.push({ role: 'user', content: `(${meP.name} ha appena riaperto la chat. Scrivi tu il primo messaggio.)` });
   if (mode === 'intro') msgs.push({ role: 'user', content: `(${meP.name} apre la chat per la prima volta. Presentati.)` });
 
-  let reply = '';
+  let reply = '', opening: string | null = '';
   try {
     for await (const d of speak({ fisso, variabile, messages: msgs }, { role: 'voce', maxTokens: 600, effort: 'medium', temperature: 0.85 })) {
-      reply += d; emit({ t: 'delta', v: d });
+      // i primi caratteri aspettano un attimo: così si toglie l'attacco da assistente ("Capisco, …")
+      if (opening !== null) {
+        opening += d;
+        if (opening.length < 24) continue;
+        const start = noPreamble(opening); opening = null; reply = start; emit({ t: 'delta', v: start });
+      } else { reply += d; emit({ t: 'delta', v: d }); }
     }
+    if (opening) { reply = noPreamble(opening); emit({ t: 'delta', v: reply }); }
     reply = clean(reply);
     if (!reply) throw new HttpError(502, 'Selene si è persa un attimo, riprova');
     await db.from('interview_messages').insert({ user_id: me, role: 'assistant', content: reply });
@@ -1011,7 +1022,7 @@ Per ogni idea compila:
 - rispetta_limiti: false se tocca, sfiora o rischia di portare verso uno qualsiasi dei limiti elencati, di una o dell'altra persona.
 - ruoli_giusti: true solo se è ${G} a fare qualcosa PER ${R} e il testo parla a ${G}.
 - tradisce_confidenza: true se riprende o lascia intuire una delle confidenze riservate, o se fa capire che ${R} ha raccontato qualcosa a Selene.
-- su_misura, nuova, realizzabile: da 1 a 5. "su_misura" quanto parla proprio a ${R}; "nuova" quanto è diversa dalle missioni passate e dalle idee banali; "realizzabile" quanto è chiara e fattibile.`,
+- su_misura, nuova, realizzabile: da 1 a 5. "su_misura" quanto parla proprio a ${R}; "nuova" quanto è diversa dalle missioni passate e dalle idee banali; "realizzabile" quanto è chiara e fattibile: 1 o 2 se una frase non si capisce, è sgrammaticata o i gesti non stanno in piedi.`,
     messages: [{
       role: 'user', content: `LIMITI DA RISPETTARE
 ${list([...limits(receiver), ...limits(giver)], '— nessuno')}
@@ -1058,7 +1069,7 @@ async function createMission(ctx: Ctx, week: string, giverId: string, receiverId
   let extra = o.extra || '';
   for (let round = 0; round < 2; round++) {
     const out = await ai<{ idee: Mission[] }>(missionPrompt({ giver, receiver, week, level, safeWord: ctx.safeWord, proposals, history, extra, category }),
-      MISSIONS_SCHEMA, { role: 'pensiero', maxTokens: 1300, effort: 'medium', temperature: 0.9, patience: o.patience ?? 8 });
+      MISSIONS_SCHEMA, { role: 'pensiero', maxTokens: 1300, effort: 'medium', temperature: 0.75, patience: o.patience ?? 8 });
     const ideas = (Array.isArray(out?.idee) ? out.idee : []).slice(0, 4)
       .map(m => ({ ...m, title: clean(str(m.title)), mission: clean(str(m.mission)), why: clean(str(m.why)), intensity: Math.max(1, Math.min(3, Number(m.intensity) | 0 || 1)) }))
       // controlli che non hanno bisogno di un'AI: ruoli, audacia, copie
@@ -1075,7 +1086,7 @@ async function createMission(ctx: Ctx, week: string, giverId: string, receiverId
         const v = verdicts?.find(x => x.n === i + 1);
         // senza controllo si accettano solo idee dolci, e solo se non ci sono limiti riservati da verificare
         if (!v) return { m, ok: !verdicts && !secretLimits && m.intensity === 1, s: 0 };
-        return { m, ok: v.rispetta_limiti && v.ruoli_giusti && !v.tradisce_confidenza, s: v.su_misura * 2 + v.nuova * 1.5 + v.realizzabile + (m.category === category ? 1 : 0) + (m.proposta > 0 ? 1 : 0) };
+        return { m, ok: v.rispetta_limiti && v.ruoli_giusti && !v.tradisce_confidenza && v.realizzabile >= 3, s: v.su_misura * 2 + v.nuova * 1.5 + v.realizzabile + (m.category === category ? 1 : 0) + (m.proposta > 0 ? 1 : 0) };
       }).filter(x => x.ok).sort((a, b) => b.s - a.s);
       if (scored.length) {
         const m = scored[0].m;

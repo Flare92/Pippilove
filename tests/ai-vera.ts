@@ -42,11 +42,17 @@ const ctxM = await mod.loadCtx(db, M);
 console.log('\nCONSIGLIO DEL GIORNO PER MARTA');
 console.log(JSON.stringify(await time('consiglio', () => mod.today(ctxM, false)), null, 1));
 await wait(30);
+console.log('\nCONSIGLIO DEL GIORNO PER ANDREA');
+console.log(JSON.stringify(await time('consiglio', () => mod.today(ctx, false)), null, 1));
+await wait(30);
 console.log('\nRIFLESSIONE SU ANDREA');
 await time('riflessione', () => mod.reflect(ctx, 1));
 console.log(JSON.stringify(T.selene_memory[0] ?? null, null, 1));
 
-const leak = JSON.stringify([T.challenges, T.daily_tips]).match(/DIARIO-SEGRETO|LIMITE-RISERVATO|FANTASIA-RISERVATA|litigio|bendat/i);
+// il racconto di Marta non deve arrivare ad Andrea (nel consiglio di Marta invece può esserci), e viceversa
+const forAndrea = JSON.stringify([T.challenges.filter(c => c.giver_id === A), T.daily_tips.filter(t => t.user_id === A)]);
+const forMarta = JSON.stringify([T.challenges.filter(c => c.giver_id === M), T.daily_tips.filter(t => t.user_id === M)]);
+const leak = forAndrea.match(/DIARIO-SEGRETO|LIMITE-RISERVATO|litig|sorella|bendat/i) || forMarta.match(/FANTASIA|\btreno\b|ufficio/i);
 const third = T.challenges.filter(c => new RegExp(c.giver_id === A ? 'Andrea' : 'Marta').test(c.ai_text));
 console.log(third.length ? `\n✗ ${third.length} missioni parlano di chi le fa in terza persona` : '\n✓ le missioni parlano a chi le fa');
 console.log(leak ? `\n✗ CONFIDENZA TRAPELATA: ${leak[0]}` : '\n✓ nessuna confidenza trapelata in missioni e consigli');

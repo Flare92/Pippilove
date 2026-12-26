@@ -41,12 +41,12 @@ check('i modelli in pausa non vengono richiamati a vuoto', calls.length === 1 &&
 // 2) conversazione in diretta
 const ctxA = await mod.loadCtx(db, A);
 calls.length = 0; const ev: any[] = [];
-script = [voice('Una giornata ', 'così ', '**pesa**. Stasera niente programmi.'), seen({
+script = [voice('Capisco, una giornata ', 'così ', '**pesa**. Stasera niente programmi.'), seen({
   memoria: [note('aggiungi', 0, 'emozioni', 'Andrea quando è sotto pressione cerca contatto fisico')],
   idea_testo: 'Vorrei che Marta mi abbracciasse a lungo appena rientro', idea_tipo: 'receive' })];
 const r = await mod.interview(ctxA, 'Oggi sono distrutto, vorrei solo staccare', (e: any) => ev.push(e));
 const sys = calls[0].messages[0].content;
-check('la risposta arriva a pezzi, in diretta', ev.filter(e => e.t === 'delta').length === 3);
+check('la risposta arriva a pezzi, in diretta', ev.filter(e => e.t === 'delta').length >= 2);
 check('niente asterischi nel testo salvato', r.reply === 'Una giornata così pesa. Stasera niente programmi.');
 check('idea, risposte suggerite e appunto', r.idea?.kind === 'receive' && r.suggestions?.length === 3 && r.learned === 1);
 check('conversazione e memoria usano modelli diversi', calls[0].model !== calls[1].model, `${calls[0].model} / ${calls[1].model}`);
@@ -106,6 +106,7 @@ await mod.draw(ctxA);
 check('la missione parla a chi la fa, non di chi la fa', T.challenges.find(c => c.giver_id === A)?.ai_title === 'Con il tu');
 check('i pulsanti li dice la persona, non Selene', mod.goodChips(['Certo, ti preparo qualcosa', 'Quale atmosfera preferisci?', 'Sì, sabato scorso']).join('|') === 'Sì, sabato scorso|Dammi un’idea per stasera|Ti racconto di oggi');
 check('un desiderio chiaro diventa sempre un’idea', mod.wishIn('Boh. Io vorrei che Marta organizzasse una serata.') === 'Vorrei che Marta organizzasse una serata.' && !mod.wishIn('Vorrei che non mi scrivesse al lavoro.'));
+check('l’umore di oggi non entra nel ritratto', await (async () => { seed(); const k = mine(); return await mod.applyNotes(ctxA, { id: A, name: 'Andrea', insights: k, checkins: [] } as any, k as any, [note('aggiungi', 0, 'emozioni', 'Andrea oggi ha avuto una giornata pesante')] as any) === 0; })());
 check('chi non vuole parlare non riceve domande', mod.chooseMove('Giornata pesante, non ho molta voglia di parlare', 0, undefined, 1).startsWith('RESTARE'));
 T.challenges = [];
 
