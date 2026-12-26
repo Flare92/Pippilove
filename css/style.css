@@ -1,12 +1,17 @@
+/* caratteri in casa: nessuna richiesta a Google, e l'app si apre anche offline */
+@font-face { font-family: 'Fraunces'; src: url('../fonts/fraunces-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Fraunces'; src: url('../fonts/fraunces-latin-wght-italic.woff2') format('woff2'); font-weight: 100 900; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url('../fonts/inter-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
+
 :root {
   --bg: #140a13;
   --bg-2: #1f0f1b;
-  --card: rgba(48, 24, 42, 0.72);
-  --card-2: rgba(62, 30, 54, 0.78);
+  --card: rgba(46, 23, 40, 0.84);
+  --card-2: rgba(60, 29, 52, 0.88);
   --line: rgba(255, 214, 230, 0.10);
   --text: #f7ecf1;
   --muted: #bda5b5;
-  --faint: #846b7d;
+  --faint: #a18798;
   --rose: #ff6f91;
   --rose-deep: #d94b70;
   --gold: #f3c98b;
@@ -90,6 +95,7 @@ a { color: var(--rose); }
 .page-enter { animation: pageIn .55s var(--ease) both; }
 @keyframes pageIn { from { opacity: 0; transform: translateY(14px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
 .stagger > * { animation: rise .7s var(--ease) both; }
+.quiet .stagger > * { animation: none; }
 .stagger > *:nth-child(1) { animation-delay: .04s; }
 .stagger > *:nth-child(2) { animation-delay: .12s; }
 .stagger > *:nth-child(3) { animation-delay: .2s; }
@@ -184,7 +190,6 @@ a { color: var(--rose); }
 .card {
   position: relative;
   background: var(--card);
-  backdrop-filter: blur(18px) saturate(1.2); -webkit-backdrop-filter: blur(18px) saturate(1.2);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 20px;
@@ -371,7 +376,7 @@ textarea.big { min-height: 170px; font-size: 17px; }
 /* ── colloquio con Selene ───────────────────────────────────── */
 .chat-page { display: flex; flex-direction: column; min-height: calc(100dvh - var(--safe-t) - var(--safe-b) - 140px); }
 .chat-head { position: sticky; top: 0; z-index: 3; padding: 6px 0 12px; }
-.chat-head::before { content: ''; position: absolute; inset: -60px -16px -22px; z-index: -1; background: linear-gradient(var(--bg) 80%, transparent); }
+.chat-head::before { content: ''; position: absolute; inset: -60px -16px -22px; z-index: -1; pointer-events: none; background: linear-gradient(var(--bg) 80%, transparent); }
 #chatEnd { scroll-margin-bottom: calc(var(--safe-b) + 175px); }
 .chat { flex: 1; display: flex; flex-direction: column; gap: 12px; padding-bottom: 8px; }
 .bubble {
@@ -466,3 +471,13 @@ textarea.big { min-height: 170px; font-size: 17px; }
 label.check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--muted); line-height: 1.4; }
 label.check input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--rose); }
 .card.danger { border-color: rgba(255,111,145,.25); }
+
+/* parole che compaiono mentre Selene le scrive */
+.bubble .d { animation: fadeWord .35s ease both; }
+@keyframes fadeWord { from { opacity: 0; } to { opacity: 1; } }
+.chat > .btn.link { align-self: center; margin-top: 14px; }
+.chip-btn.dim { border-color: var(--line); color: var(--muted); }
+.note { appearance: none; border: 0; background: none; padding: 0; text-align: left; font: 14px/1.5 var(--sans); color: var(--text); cursor: pointer; }
+form.item.stack { flex-direction: column; align-items: stretch; }
+.fold summary { cursor: pointer; color: var(--muted); font-size: 14px; padding: 10px 4px; }
+:is(button, a, summary, .envelope):focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
