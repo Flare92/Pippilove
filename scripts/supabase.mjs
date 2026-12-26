@@ -34,7 +34,16 @@ if (SUPABASE_PROJECT_REF.trim()) {
   if (mine.length !== 1) stop(`${mine.length ? 'Ci sono più progetti' : 'Nessun progetto Supabase'} con "pippi" nel nome: imposta su GitHub la variabile SUPABASE_PROJECT_REF (vedi README).`);
   project = mine[0];
 }
-if (/INACTIVE|PAUS/i.test(project.status || '')) fail('Il progetto Supabase è in pausa (succede dopo una settimana senza uso): aprilo su supabase.com, premi "Restore project" e rilancia la pubblicazione.');
+// in pausa: avviso, non errore (niente mail di fallimento). Appena riattivato: si aspetta che sia pronto
+const WAIT = Number(process.env.WAIT_MS || 10000);
+for (let i = 0; project.status !== 'ACTIVE_HEALTHY' && i < 48; i++) {
+  if (/^(INACTIVE|PAUSING|PAUSED)$/i.test(project.status || '')) stop('Il progetto Supabase è in pausa (succede dopo una settimana senza uso): aprilo su supabase.com, premi "Resume project" e rilancia la pubblicazione.');
+  if (!i) console.log('Il progetto si sta riattivando: aspetto…');
+  await new Promise(ok => setTimeout(ok, WAIT));
+  const now = await api(`/v1/projects/${project.id}`);
+  if (now.ok && now.body?.status) project = { ...project, status: now.body.status };
+}
+if (project.status !== 'ACTIVE_HEALTHY') stop('Il progetto Supabase non è ancora pronto: rilancia la pubblicazione tra qualche minuto.');
 
 // tutti i file, in ordine e in un'unica transazione: si possono ripetere senza danni
 const dir = new URL('../supabase/migrations/', import.meta.url);

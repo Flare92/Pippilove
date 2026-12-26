@@ -385,7 +385,7 @@ function seleneLoader(text) {
 function viewOffline() {
   return `<div class="splash"><div class="stack center"><div class="orb lg" style="margin:0 auto"></div><h2>Non riesco a collegarmi</h2>
     <p class="muted">${esc(S.loadError)}</p>
-    <p class="faint">Se internet funziona, il progetto Supabase potrebbe essere in pausa: succede quando non si usa l’app per una settimana. Aprilo su supabase.com e premi “Restore project”.</p><button class="btn" data-act="retryLoad">Riprova</button></div></div>`;
+    <p class="faint">Se internet funziona, il progetto Supabase potrebbe essere in pausa: succede quando non si usa l’app per una settimana. Aprilo su supabase.com e premi “Resume project”.</p><button class="btn" data-act="retryLoad">Riprova</button></div></div>`;
 }
 
 // ── viste: accesso ───────────────────────────────────────────
