@@ -749,9 +749,10 @@ export async function interview(ctx: Ctx, message: string | undefined, emit: Emi
   const turn = history.filter(h => h.role === 'user' && Date.now() - new Date(h.created_at).getTime() < RESUME_HOURS * 3600000).length;
   const theme = themeGuidance(meP, turn + new Date().getDate());
 
+  const move = chooseMove(said, streak, todayOf(meP), turn);
   const { fisso, variabile } = chatPrompt({
     me: meP.name, grammar: meP.grammar, partner, mode, gap: last ? sinceText(last.created_at) : '', now: romeNow(),
-    move: chooseMove(said, streak, todayOf(meP), turn), checkin: checkinOwn(meP, todayOf(meP), partner), rhythm: patterns(meP),
+    move, checkin: checkinOwn(meP, todayOf(meP), partner), rhythm: patterns(meP),
     mission: mission ? `"${mission.ai_title}": ${clip(mission.ai_text || '', 260)}` : 'nessuna in corso',
     notes: noteLines(meP, pickNotes(meP, { about, max: 16, perTopic: 1, onlyShareable: false })), limits: limitLines(meP, false),
     memory, focus: theme.focus, avoid: theme.avoid,
@@ -796,6 +797,8 @@ export async function interview(ctx: Ctx, message: string | undefined, emit: Emi
       // un desiderio detto chiaramente diventa sempre un'idea per la busta, con le parole di chi l'ha espresso
       const wish = wishIn(said);
       if (wish && !seen.delicato) { idea = wish; seen.idea_tipo = 'receive'; seen.idea_intensita = 1; }
+      // chi agisce lo dice la frase, non l'etichetta; se l'idea l'ha proposta Selene a chi scrive, non si rovescia sull'altra persona
+      else if (idea.toLowerCase().startsWith(`vorrei che ${partner.toLowerCase()}`)) { if (move.startsWith('PROPORRE')) idea = ''; else seen.idea_tipo = 'receive'; }
       const envelope = ((propsQ.data || []) as { body: string }[]).map(p => p.body);
       if (!seen.delicato && ['receive', 'give', 'together'].includes(seen.idea_tipo) && idea.length > 12 && !envelope.some(b => similar(b, idea, meP.name)))
         result.idea = { text: clip(idea, 300), kind: seen.idea_tipo, intensity: Math.max(1, Math.min(3, Number(seen.idea_intensita) | 0 || 1)) };

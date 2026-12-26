@@ -98,6 +98,11 @@ lock.free = false; calls.length = 0; T.challenges = [];
 const busy = await mod.draw(ctxA) as any;
 check('due telefoni insieme → una sola generazione', busy.pending && calls.length === 0 && T.challenges.length === 0); lock.free = true;
 
+seed(); script = [voice('Stasera, quando rientra, prendile la mano.'), seen({ idea_testo: 'Vorrei che Marta mi prendesse la mano stasera', idea_tipo: 'receive' })];
+check('un’idea di Selene per te non si rovescia sull’altra persona', !(await mod.interview(ctxA, 'Dammi un’idea per stasera')).idea);
+script = [voice('Lo tengo a mente.'), seen({ idea_testo: 'Vorrei che Marta mi stringesse la mano', idea_tipo: 'give' })];
+check('chi agisce lo decide la frase, non l’etichetta', (await mod.interview(ctxA, 'La mano per strada mi piace')).idea?.kind === 'receive');
+
 // 5b) parole giuste alla persona giusta
 seed(); T.challenges = []; script = [
   j({ idee: [idea('Andrea', 'Marta', 'Di chi parla', { mission: 'Andrea prende la mano a Marta e la porta fuori una sera.' }), idea('Andrea', 'Marta', 'Con il tu')] }), j({ giudizi: [v(1)] }),
