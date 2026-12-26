@@ -51,7 +51,7 @@ function errMsg(e) {
   if (/already registered|already been registered/i.test(m)) return 'Questo nome è già registrato: accedi';
   if (/Password should be/i.test(m)) return 'La password deve avere almeno 6 caratteri';
   if (/different from the old/i.test(m)) return 'La nuova password è uguale a quella di prima';
-  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Connessione assente, riprova';
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return navigator.onLine === false ? 'Sei senza connessione' : 'Il server non risponde: se internet funziona, il progetto Supabase potrebbe essere in pausa';
   return m;
 }
 
@@ -384,7 +384,8 @@ function seleneLoader(text) {
 
 function viewOffline() {
   return `<div class="splash"><div class="stack center"><div class="orb lg" style="margin:0 auto"></div><h2>Non riesco a collegarmi</h2>
-    <p class="muted">${esc(S.loadError)}</p><button class="btn" data-act="retryLoad">Riprova</button></div></div>`;
+    <p class="muted">${esc(S.loadError)}</p>
+    <p class="faint">Se internet funziona, il progetto Supabase potrebbe essere in pausa: succede quando non si usa l’app per una settimana. Aprilo su supabase.com e premi “Restore project”.</p><button class="btn" data-act="retryLoad">Riprova</button></div></div>`;
 }
 
 // ── viste: accesso ───────────────────────────────────────────

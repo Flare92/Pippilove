@@ -1,0 +1,25 @@
+name: Prova Selene con l'AI vera
+
+# A mano, oppure quando cambia questa prova. Persone inventate, nessun dato reale.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [tests/ai-vera.ts]
+
+permissions:
+  contents: read
+
+jobs:
+  prova:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno run --allow-env --allow-read --allow-net tests/ai-vera.ts
+        env:
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          AI_PROVIDER: ${{ vars.AI_PROVIDER || 'groq' }}
