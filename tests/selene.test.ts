@@ -76,7 +76,7 @@ await mod.applyNotes(ctxA, { id: A, name: 'Andrea', insights: known, checkins: [
 check('un gusto che diventa limite smette di ispirare missioni', !mine().some(i => i.topic === 'desiderio') && mine().filter(i => i.topic === 'limiti').length === 2);
 
 // 5) missioni: tre idee, controllo, scelta
-const idea = (g: string, p: string, title: string, o: any = {}) => ({ chi_la_fa: g, per_chi: p, title, mission: `${title}: ${g} prepara qualcosa di preciso per ${p}, una sera di questa settimana.`, why: 'perché sì', category: 'words', intensity: 1, proposta: 0, ...o });
+const idea = (g: string, p: string, title: string, o: any = {}) => ({ chi_la_fa: g, per_chi: p, title, mission: `${title}: prepara qualcosa di preciso per ${p}, una sera di questa settimana.`, why: 'perché sì', category: 'words', intensity: 1, proposta: 0, ...o });
 const v = (n: number, o: any = {}) => ({ n, rispetta_limiti: true, ruoli_giusti: true, tradisce_confidenza: false, su_misura: 3, nuova: 3, realizzabile: 3, ...o });
 seed(); calls.length = 0;
 script = [
@@ -97,6 +97,17 @@ check('le due missioni della settimana sono di tipo diverso', T.challenges.lengt
 lock.free = false; calls.length = 0; T.challenges = [];
 const busy = await mod.draw(ctxA) as any;
 check('due telefoni insieme → una sola generazione', busy.pending && calls.length === 0 && T.challenges.length === 0); lock.free = true;
+
+// 5b) parole giuste alla persona giusta
+seed(); T.challenges = []; script = [
+  j({ idee: [idea('Andrea', 'Marta', 'Di chi parla', { mission: 'Andrea prende la mano a Marta e la porta fuori una sera.' }), idea('Andrea', 'Marta', 'Con il tu')] }), j({ giudizi: [v(1)] }),
+  j({ idee: [idea('Marta', 'Andrea', 'Altra', { category: 'tease', mission: 'Aspettalo sotto casa e cambiate strada insieme, senza dirgli dove.' })] }), j({ giudizi: [v(1)] })];
+await mod.draw(ctxA);
+check('la missione parla a chi la fa, non di chi la fa', T.challenges.find(c => c.giver_id === A)?.ai_title === 'Con il tu');
+check('i pulsanti li dice la persona, non Selene', mod.goodChips(['Certo, ti preparo qualcosa', 'Quale atmosfera preferisci?', 'Sì, sabato scorso']).join('|') === 'Sì, sabato scorso|Dammi un’idea per stasera|Ti racconto di oggi');
+check('un desiderio chiaro diventa sempre un’idea', mod.wishIn('Boh. Io vorrei che Marta organizzasse una serata.') === 'Vorrei che Marta organizzasse una serata.' && !mod.wishIn('Vorrei che non mi scrivesse al lavoro.'));
+check('chi non vuole parlare non riceve domande', mod.chooseMove('Giornata pesante, non ho molta voglia di parlare', 0, undefined, 1).startsWith('RESTARE'));
+T.challenges = [];
 
 // 6) cambio missione: impara dal rifiuto
 T.challenges.push({ id: 'c1', couple_id: C, week_start: WEEK, giver_id: A, receiver_id: M, ai_title: 'Vecchia', ai_text: 'testo vecchio abbastanza lungo', ai_category: 'words', status: 'pending', rerolls: 0, reroll_reasons: [] });

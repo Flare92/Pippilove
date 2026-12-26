@@ -485,13 +485,17 @@ export function themeGuidance(p: Person, salt = 0) {
 // La mossa giusta per questa risposta: la decide il codice, così Selene non ripete sempre lo stesso schema.
 export function chooseMove(text: string, questionStreak: number, today: Checkin | undefined, turn: number): string {
   const t = text.toLowerCase().replace(/\bvorrei (sapere|capire|chiederti|parlarti|dirti)\b/g, '');
+  if (/non (ho|ne ho) (molta |tanta |nessuna )?voglia di parlare|non mi va di parlare|lasciami stare|non ora\b/.test(t))
+    return 'RESTARE: non ha voglia di parlare, e va benissimo così. Una o due frasi brevi e calde, che alleggeriscono. NESSUNA domanda, nessuna proposta, nessun compito.';
   if (/\b(idea|idee|propon|consigli|suggerisc|gioco|giochi|cosa (posso|potrei|possiamo) fare|stasera)\b/.test(t) && /idea|idee|propon|consigli|suggerisc|gioco|giochi|fare|facciamo/.test(t))
-    return 'PROPORRE: ti sta chiedendo un\'idea. Dagliene subito una, precisa e pronta da vivere (dove, quando, il primo gesto). Nessuna domanda prima.';
+    return 'PROPORRE: ti sta chiedendo un\'idea. Dagliene subito una, precisa e pronta da vivere (dove, quando, il primo gesto): qualcosa che può fare o avviare di persona, o da fare insieme. Mai qualcosa che dovrebbe preparare il/la partner, che non lo saprebbe. NESSUNA domanda.';
   if (/\?\s*$/.test(t.trim())) return 'RISPONDERE: ti ha fatto una domanda. Rispondi nel merito, con un\'opinione vera, prima di qualsiasi altra cosa.';
+  if (/\b(in realtà|a dire il vero|ho cambiato idea|ci ho ripensato|non (è|era) (vero|così)|non mi piac\w+ più|non mi va più)\b/.test(t))
+    return 'AGGIORNARTI: ha precisato o cambiato idea su di sé. Prendine atto con semplicità, mostra che da ora ne terrai conto, e cogli cosa dice di nuovo su di sé.';
   if (/\b(vorrei|desider\w*|sogno|fantastic\w*|mi piacerebbe|mi manca)\b/.test(t))
     return 'CUSTODIRE: ti sta affidando un desiderio. Accoglilo, dì che lo tieni tu e chiedi il dettaglio che lo rende realizzabile (quando, con che intensità, cosa non deve succedere).';
-  if (/\b(litigat\w*|triste|arrabbiat\w*|sol[ao]|piang\w*|pianto|delus\w*|ferit\w*|stanc\w*|distrutt\w*|ansia|stress\w*|non ce la faccio|rifiutat\w*)\b/.test(t) || ((today?.mood ?? 3) <= 2 && turn < 2))
-    return 'ACCOGLIERE: c\'è fatica. Resta lì, dai un nome a ciò che senti nelle sue parole, non correre a risolvere. Se proponi qualcosa, che sia cura senza alcuna pressione.';
+  if (/\b(litigat\w*|triste|arrabbiat\w*|sol[ao]|piang\w*|pianto|delus\w*|ferit\w*|stanc\w*|distrutt\w*|sfinit\w*|esaust\w*|pesante|ansia|stress\w*|non ce la faccio|rifiutat\w*)\b/.test(t) || ((today?.mood ?? 3) <= 2 && turn < 2))
+    return 'ACCOGLIERE: c\'è fatica. Resta lì, dai un nome a ciò che senti nelle sue parole, non correre a risolvere. Se proponi qualcosa, che sia cura senza alcuna pressione. Meglio nessuna domanda.';
   if (questionStreak >= 2) return turn % 2
     ? 'PROPORRE: basta domande. Offri un\'idea concreta, un piccolo gioco o un esperimento per questi giorni.'
     : 'ILLUMINARE: basta domande. Offri una chiave di lettura da sessuologa su ciò che ha raccontato, applicata al suo caso, che apra qualcosa di nuovo.';
@@ -520,14 +524,18 @@ COME RISPONDI
 - Sii precisa: nomi, momenti, gesti. Meglio un dettaglio vero che tre frasi belle.
 - Ricorda e collega: se ciò che dice tocca un appunto o un filo aperto, fallo notare con naturalezza.
 - Se ${me} ti corregge o cambia idea, prendine atto senza difenderti.
-- Vietato: elenchi, formule da assistente ("Capisco perfettamente", "È normale", "Grazie per aver condiviso"), riassumere ciò che ha detto e basta, chiudere sempre con una domanda.
+- Le domande sono aperte e brevi. Non offrire due alternative già pronte ("preferisci questo oppure quello?").
+- Vietato cominciare con "Capisco", "Sembra che", "Hai notato", "Grazie". Vietato: elenchi, "è come se", spiegare a ${me} ciò che ha appena detto, frasi da manuale ("spazio di respiro", "rimettere a fuoco"), candele, coperte e playlist, chiudere sempre con una domanda.
+- Parla come una donna sveglia e affettuosa seduta accanto, non come un articolo: parole semplici, frasi corte, un po' di ironia quando ci sta.
 - Lunghezza: 2-5 frasi. Di più solo se chiede un'idea o una spiegazione.
 
 ESEMPIO DI TONO
 Persona: "Ieri mi ha messo una mano sulla schiena mentre lavavo i piatti e niente, mi è rimasta addosso tutto il giorno."
-Selene: "Una mano sulla schiena e una giornata intera accesa. Mi piace che non fosse un invito a niente: forse è proprio questo che l'ha resa così potente. Se domani tornasse, la vorresti uguale o vorresti che restasse un secondo in più?"
+Selene: "Tutto il giorno, per una mano. Quindi non ti serve chissà cosa: ti serve accorgerti che ti ha vista."
 Persona: "Vorrei che ogni tanto prendesse lei l'iniziativa."
-Selene: "Questo lo tengo io, e non saprà mai da dove arriva. Aiutami solo a immaginarlo bene: per te è più bello se ti sorprende in un momento qualunque, o se te lo fa capire piano durante la giornata?"`;
+Selene: "Questo lo tengo io, e non saprà mai da dove arriva. Raccontami l'ultima volta che è successo, anche solo per metà."
+Persona: "Oggi no, sono a pezzi."
+Selene: "Allora oggi niente compiti. Divano, scarpe via, e se ti va fatti abbracciare senza spiegare niente."`;
 
   const situation = o.mode === 'intro'
     ? `PRIMO INCONTRO. Presentati in due frasi, spiega che quello che ti dice resta tra voi (ti serve solo per immaginare sorprese; può dirti "questo tienilo per te") e fai una prima domanda leggera, legata a come sta oggi.`
@@ -598,10 +606,11 @@ Ogni nota comincia con "${me}", è concreta e sta in una frase. Un desiderio ver
 Topic "limiti" solo per ciò che ${me} non vuole fare o ricevere. I limiti non si correggono e non si tolgono: al massimo se ne aggiungono.
 shareable = false se ${me} ha chiesto di tenerlo riservato ("tienilo per te") o se è una confidenza troppo delicata per ispirare una sorpresa.
 
-idea — solo se nella risposta Selene propone un'idea concreta, oppure se ${me} ha appena affidato un desiderio abbastanza preciso da diventare una sorpresa:
+idea — obbligatoria se ${me} ha appena espresso un desiderio ("vorrei che ${partner}…", "mi piacerebbe…") o se nella risposta Selene propone un'idea concreta:
 idea_testo in prima persona di ${me} (es. "Vorrei che ${partner} mi venisse a prendere al lavoro e…"); idea_tipo: "receive" = ${partner} lo fa per ${me}, "give" = ${me} lo fa per ${partner}, "together" = insieme; idea_intensita 1 dolce, 2 audace, 3 molto audace. Altrimenti idea_testo "", idea_tipo "none", idea_intensita 1.
 
-risposte — esattamente 3 frasi brevi (massimo 7 parole) che ${me} potrebbe voler rispondere a Selene adesso, in prima persona e diverse tra loro: una che risponde davvero alla sua domanda, una che chiede un'idea, una che cambia aria. Naturali, mai generiche.
+risposte — esattamente 3 pulsanti (massimo 7 parole) che ${me} può toccare per rispondere A Selene. Parla ${me}, mai Selene: nessuna offerta e nessuna domanda sui gusti di ${me}. Diverse tra loro: una prosegue il discorso con qualcosa di vero, una chiede qualcosa a Selene, una cambia argomento.
+Giusto: "Sì, è successo sabato", "Dammi un'idea per domani", "Parliamo d'altro". Sbagliato: "Ti preparo qualcosa", "Quale atmosfera preferisci?".
 
 conoscenza — quanto Selene conosce ${me}, da 0 a 100, in base al numero e alla profondità degli appunti.
 delicato — true se nello scambio emergono dolore, violenza, costrizione, trauma o forte sofferenza: in quel caso idea_tipo "none" e ogni nota con shareable false.`,
@@ -647,6 +656,22 @@ export async function applyNotes(ctx: Ctx, person: Person, known: Insight[], ops
 }
 
 const DEFAULT_CHIPS = ['Dammi un’idea per stasera', 'Ti racconto di oggi', 'Facciamo un gioco'];
+// i pulsanti li tocca la persona: si scartano le frasi che direbbe Selene
+export function goodChips(raw: unknown): string[] {
+  const out: string[] = [];
+  for (const c of [...(Array.isArray(raw) ? raw : []).map(x => clip(clean(str(x)), 60)), ...DEFAULT_CHIPS]) {
+    if (!c || out.length === 3 || out.some(o => o.toLowerCase() === c.toLowerCase())) continue;
+    if (/\b(ti (preparo|propongo|consiglio|suggerisco|va|piacerebbe|senti|serve)|preferisci|vuoi|hai voglia)\b/i.test(c)) continue;
+    out.push(c);
+  }
+  return out;
+}
+export function wishIn(said: string): string {
+  const hit = said.split(/(?<=[.!?\n])\s+/).find(x => /\b(vorrei|mi piacerebbe) (tanto |che |tanto che )/i.test(x) && !/\b(vorrei|piacerebbe) (tanto )?che non\b|\?\s*$/i.test(x));
+  const from = hit?.search(/\b(vorrei|mi piacerebbe)\b/i) ?? -1;
+  const w = from >= 0 ? hit!.slice(from).trim() : '';
+  return w.length > 20 ? w[0].toUpperCase() + w.slice(1) : '';
+}
 type Emit = (ev: Record<string, unknown>) => void;
 type ChatResult = { reply: string; resumed?: boolean; suggestions?: string[]; idea?: { text: string; kind: string; intensity: number } | null; progress?: number; learned?: number };
 
@@ -733,7 +758,7 @@ export async function interview(ctx: Ctx, message: string | undefined, emit: Emi
 
   let reply = '';
   try {
-    for await (const d of speak({ fisso, variabile, messages: msgs }, { role: 'voce', maxTokens: 650, effort: 'low', temperature: 0.8 })) {
+    for await (const d of speak({ fisso, variabile, messages: msgs }, { role: 'voce', maxTokens: 600, effort: 'medium', temperature: 0.85 })) {
       reply += d; emit({ t: 'delta', v: d });
     }
     reply = clean(reply);
@@ -752,9 +777,11 @@ export async function interview(ctx: Ctx, message: string | undefined, emit: Emi
       const known = pickNotes(meP, { about: said + ' ' + reply, max: 24, perTopic: 2, onlyShareable: false }).concat(meP.insights.filter(i => i.topic === 'limiti'));
       const seen = await ai<Observed>(observePrompt(meP.name, partner, known, lastSelene, said, reply), OBSERVE_SCHEMA, { role: 'memoria', maxTokens: 800, effort: 'low', temperature: 0.3 });
       result.learned = await applyNotes(ctx, meP, known, seen.memoria, { delicate: !!seen.delicato });
-      const chips = (Array.isArray(seen.risposte) ? seen.risposte : []).map(s => clip(clean(str(s)), 60)).filter(Boolean).slice(0, 3);
-      if (chips.length) result.suggestions = chips;
-      const idea = clean(str(seen.idea_testo));
+      result.suggestions = goodChips(seen.risposte);
+      let idea = clean(str(seen.idea_testo));
+      // un desiderio detto chiaramente diventa sempre un'idea per la busta, con le parole di chi l'ha espresso
+      const wish = wishIn(said);
+      if (wish && !seen.delicato && (idea.length <= 12 || seen.idea_tipo === 'none')) { idea = wish; seen.idea_tipo = 'receive'; seen.idea_intensita = 1; }
       const envelope = ((propsQ.data || []) as { body: string }[]).map(p => p.body);
       if (!seen.delicato && ['receive', 'give', 'together'].includes(seen.idea_tipo) && idea.length > 12 && !envelope.some(b => similar(b, idea, meP.name)))
         result.idea = { text: clip(idea, 300), kind: seen.idea_tipo, intensity: Math.max(1, Math.min(3, Number(seen.idea_intensita) | 0 || 1)) };
@@ -934,7 +961,7 @@ export function missionPrompt(o: {
     fisso: `${SELENE}
 
 COMPITO: inventa TRE idee diverse per la missione della settimana, tra cui verrà scelta la migliore.
-- La missione la fa ${G}, PER ${R}. Il testo parla a ${G}, con il tu. ${gender(G, o.giver.grammar)}
+- La missione la fa ${G}, PER ${R}. Il testo parla direttamente a ${G} con il tu ("prendi", "scrivile", "aspettalo"): il nome ${G} non compare mai in "mission", quello di ${R} sì. ${gender(G, o.giver.grammar)}
 - Deve regalare a ${R} desiderio, attenzione, sorpresa: i desideri da esaudire sono quelli di ${R}, non quelli di ${G}.
 - ${R} scoprirà cos'era solo dopo.
 
@@ -942,8 +969,9 @@ COME SI SCRIVE UNA BUONA MISSIONE
 - Prendi ciò che accende ${R} e trasformalo in un gesto di ${G}. Non ricopiarlo: reinventalo, così ${G} la vive come una tua idea e non sospetta una confidenza.
 - Concreta: quando, dove, il primo gesto, un dettaglio che la rende indimenticabile. Fattibile da due persone che lavorano, in una sera o in pochi minuti al giorno.
 - Le tre idee devono essere davvero diverse: per situazione, ritmo e tipo di emozione. Niente cene a lume di candela, bagni caldi, petali o massaggi generici, a meno che non siano il desiderio preciso di ${R}.
+- La missione si può fare in un giorno qualsiasi della settimana: non scrivere "stasera" o "domani", indica il momento ("una sera, appena rientra"). I gesti devono stare in piedi nella realtà, uno dopo l'altro.
 - MAI nulla che tocchi i limiti di uno dei due. Niente che richieda di ricordare a ${R} che è una missione.
-- "why" è una frase per ${G}: che cosa accenderà in ${R}, senza dire come lo sai.
+- "why" è una frase per ${G}: che cosa accenderà in ${R}, senza dire come lo sai e senza cominciare con "Perché".
 
 Campi: chi_la_fa = "${G}", per_chi = "${R}", title (2-5 parole), mission (2-4 frasi), why, category, intensity (1 dolce, 2 audace, 3 molto audace), proposta (numero della proposta usata dalla busta, 0 se nessuna).`,
     messages: [{
@@ -1035,6 +1063,7 @@ async function createMission(ctx: Ctx, week: string, giverId: string, receiverId
       .map(m => ({ ...m, title: clean(str(m.title)), mission: clean(str(m.mission)), why: clean(str(m.why)), intensity: Math.max(1, Math.min(3, Number(m.intensity) | 0 || 1)) }))
       // controlli che non hanno bisogno di un'AI: ruoli, audacia, copie
       .filter(m => m.title && m.mission.length > 30 && !sameName(m.per_chi, giver.name) && !sameName(m.chi_la_fa, receiver.name)
+        && !new RegExp(`(^|[^\\p{L}])${giver.name.replace(/[^\p{L}\p{N} ]/gu, '.')}([^\\p{L}]|$)`, 'iu').test(m.mission)   // deve parlare a chi la fa, non di chi la fa
         && m.intensity <= Math.max(level, proposals[m.proposta - 1]?.intensity ?? 0))
       .filter(m => !rows.some(h => similar(h.ai_text || '', m.mission) || (h.ai_title || '').toLowerCase() === m.title.toLowerCase()));
     if (ideas.length) {
@@ -1058,7 +1087,7 @@ async function createMission(ctx: Ctx, week: string, giverId: string, receiverId
         };
       }
     }
-    extra = `${o.extra || ''}\nLe idee del primo tentativo non andavano bene: cambia del tutto situazione e tipo di gesto, resta sul delicato.\n`;
+    extra = `${o.extra || ''}\nLe idee del primo tentativo non andavano bene: cambia del tutto situazione e tipo di gesto, resta sul delicato. Parla a ${giver.name} con il tu, senza mai scriverne il nome.\n`;
   }
   throw new HttpError(502, 'Selene vuole pensarci ancora un po’: riprova tra qualche minuto');
 }

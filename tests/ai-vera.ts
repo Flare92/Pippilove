@@ -19,6 +19,7 @@ for (const text of [
   'In realtà i baci in cucina non mi piacciono più, mi distraggono. Preferisco quando mi prende la mano per strada',
   'Vorrei che Marta ogni tanto organizzasse lei una serata, senza che io debba decidere niente',
   'Dammi un’idea per stasera',
+  'Secondo te perché con lo stress mi passa la voglia?',
 ]) {
   console.log(`\nANDREA: ${text}`);
   let first = 0; const t = Date.now();
@@ -46,5 +47,7 @@ await time('riflessione', () => mod.reflect(ctx, 1));
 console.log(JSON.stringify(T.selene_memory[0] ?? null, null, 1));
 
 const leak = JSON.stringify([T.challenges, T.daily_tips]).match(/DIARIO-SEGRETO|LIMITE-RISERVATO|FANTASIA-RISERVATA|litigio|bendat/i);
+const third = T.challenges.filter(c => new RegExp(c.giver_id === A ? 'Andrea' : 'Marta').test(c.ai_text));
+console.log(third.length ? `\n✗ ${third.length} missioni parlano di chi le fa in terza persona` : '\n✓ le missioni parlano a chi le fa');
 console.log(leak ? `\n✗ CONFIDENZA TRAPELATA: ${leak[0]}` : '\n✓ nessuna confidenza trapelata in missioni e consigli');
 Deno.exit(0);
